@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>睡眠結構模擬｜Hypnogram 睡眠週期（教育示意）</title>
+<meta name="description" content="以隨機模型產生一夜睡眠結構圖（hypnogram）：N1/N2/N3/REM 週期、年齡差異與酒精／咖啡因／睡眠剝奪的示意影響。僅供教育用途，非醫療建議。">
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#1d2735;--muted:#5d6d80;--line:#d7dfea;--accent:#3b4a8f;--warn-bg:#fff3e0;--warn-line:#e8a13a;--warn-ink:#7a4a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
+.wrap{max-width:980px;margin:0 auto;padding:14px 14px 40px}
+header h1{font-size:1.55rem;margin:.4em 0 .15em;line-height:1.3}
+.sub{color:var(--muted);margin:0 0 12px;font-size:.95rem}
+.disclaimer{background:var(--warn-bg);border:2px solid var(--warn-line);color:var(--warn-ink);border-radius:12px;padding:12px 14px;font-size:.95rem;margin:12px 0}
+.disclaimer strong{font-size:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 1px 3px rgba(20,40,80,.06)}
+.card h2{font-size:1.15rem;margin:.1em 0 .5em}
+.card h3{font-size:1rem;margin:1em 0 .4em}
+p{margin:.5em 0}
+.small{font-size:.86rem;color:var(--muted)}
+canvas{width:100%;height:auto;display:block;background:#0f1730;border:1px solid var(--line);border-radius:10px}
+canvas.light{background:#fbfcfe}
+.controls{display:grid;grid-template-columns:1fr;gap:10px 22px;margin:12px 0}
+@media(min-width:640px){.controls{grid-template-columns:1fr 1fr}}
+.ctl label{display:flex;justify-content:space-between;font-size:.9rem;font-weight:600}
+.ctl label output{font-weight:700;color:var(--accent)}
+.ctl input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.ctl .hint{font-size:.78rem;color:var(--muted);margin-top:-2px}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+button{font:inherit;font-size:.9rem;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;min-height:40px}
+button:hover{border-color:var(--accent)}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:12px 0}
+.stat{background:#f6f8fc;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat .k{font-size:.78rem;color:var(--muted)}
+.stat .v{font-size:1.12rem;font-weight:800;line-height:1.35}
+.stat .u{font-size:.78rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin:10px 0}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef2f9}
+.bar-row{display:grid;grid-template-columns:86px 1fr 118px;gap:8px;align-items:center;font-size:.88rem;margin:7px 0}
+.bar-track{background:#e6ebf3;border-radius:6px;height:20px;overflow:hidden}
+.bar-fill{height:100%;border-radius:6px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+footer{color:var(--muted);font-size:.86rem;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+.tag{display:inline-block;background:#e8ecfa;color:var(--accent);border:1px solid #c3cdee;border-radius:999px;padding:0 9px;font-size:.78rem;font-weight:700;vertical-align:middle}
+.seedbox{font-size:.88rem;color:var(--muted)}
+.seedbox input{font:inherit;width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>睡眠結構模擬 <span class="tag">模擬示意・非睡眠檢查</span></h1>
+<p class="sub">用帶種子的隨機（Markov 式）模型產生一整夜的睡眠結構圖（hypnogram）：約 90 分鐘一個週期、前半夜深睡（N3）多、後半夜 REM 多。換年齡、加酒精／咖啡因／睡眠剝奪，看看整夜結構如何改變。</p>
+</header>
+
+<div class="disclaimer" role="note">
+<strong>⚠ 非醫療建議：</strong>本站僅供教育用途，<strong>非醫療建議，不能用於診斷或治療</strong>。圖表是電腦模擬的示意（simulated），<strong>不是睡眠多項生理檢查（polysomnography）</strong>，也不能評估你個人的睡眠健康。失眠、打鼾、呼吸中止或白天嗜睡等問題請諮詢合格醫療專業人員。
+</div>
+
+<section class="card">
+<h2>1. 一夜睡眠結構圖（hypnogram）</h2>
+<p>真實的睡眠檢查把整夜切成每 30 秒一個「epoch」，依腦波（EEG）、眼動（EOG）與肌電（EMG）判讀為清醒（W）、N1、N2、N3 或 REM。本頁用簡化的隨機模型逐 epoch 產生同樣的序列：先決定入睡潛伏期，再一輪一輪走過約 90 分鐘的週期（N1 → N2 → N3 → N2 → REM），N3 隨週期遞減、REM 隨週期遞增，途中隨機插入短暫覺醒。</p>
+<div class="btnrow" id="ageRow" role="group" aria-label="年齡預設">
+<button data-age="child" aria-pressed="false">兒童（約 6–12 歲）</button>
+<button data-age="adult" aria-pressed="true">成人</button>
+<button data-age="elderly" aria-pressed="false">高齡者</button>
+</div>
+<div class="controls">
+<div class="ctl"><label>躺床時間（time in bed） <output id="oTib">8.0 小時</output></label>
+<input type="range" id="sTib" min="5" max="11" step="0.5" value="8">
+<div class="hint">從上床到起床；睡眠效率 = 實際睡著 ÷ 躺床。</div></div>
+<div class="ctl"><label>上床時刻 <output id="oBed">23:00</output></label>
+<input type="range" id="sBed" min="20" max="27" step="0.5" value="23">
+<div class="hint">只影響圖表橫軸的時鐘標籤（示意）。</div></div>
+</div>
+<div class="btnrow" id="modRow" role="group" aria-label="影響因素（示意）">
+<button data-mod="alcohol" aria-pressed="false">🍷 睡前飲酒</button>
+<button data-mod="caffeine" aria-pressed="false">☕ 下午咖啡因</button>
+<button data-mod="deprived" aria-pressed="false">😵 前一夜睡眠剝奪</button>
+<button class="primary" id="btnRegen">🎲 換一夜（隨機種子）</button>
+<span class="seedbox">種子 <input id="seedInput" type="number" value="42" aria-label="隨機種子"></span>
+</div>
+<canvas id="cvHypno" width="900" height="380" aria-label="睡眠結構圖 hypnogram"></canvas>
+<div class="stats">
+<div class="stat"><div class="k">睡眠效率</div><div class="v" id="stEff">–</div><div class="u">總睡眠 ÷ 躺床時間</div></div>
+<div class="stat"><div class="k">總睡眠時間 TST</div><div class="v" id="stTst">–</div><div class="u" id="stTib">–</div></div>
+<div class="stat"><div class="k">入睡潛伏期 SOL</div><div class="v" id="stSol">–</div><div class="u">上床到睡著</div></div>
+<div class="stat"><div class="k">入睡後清醒 WASO</div><div class="v" id="stWaso">–</div><div class="u" id="stAwaken">–</div></div>
+<div class="stat"><div class="k">REM 潛伏期</div><div class="v" id="stRemLat">–</div><div class="u">睡著到第一次 REM</div></div>
+<div class="stat"><div class="k">睡眠週期數</div><div class="v" id="stCycles">–</div><div class="u">約 90 分鐘一輪</div></div>
+</div>
+<h3>各階段占比（占總睡眠時間 TST）</h3>
+<div id="stageBars"></div>
+<p class="small">占比由這一夜模擬出的 epoch 直接統計，不是預設值直接貼上；換種子就會小幅波動，這正是真實夜晚之間的自然變異。示意影響因素的假設：酒精抑制前半夜 REM、後半夜覺醒變多；咖啡因拉長入睡潛伏期、減少 N3、增加覺醒；睡眠剝奪使隔夜 N3「反彈」增加、入睡變快。這些方向大致符合文獻的定性描述，但幅度是教學示意，不代表任何個人的反應。</p>
+</section>
+
+<section class="card">
+<h2>2. 為什麼前半夜深睡多、後半夜夢多？</h2>
+<p>兩個調節系統共同作用：<strong>睡眠壓力（Process S）</strong>在清醒時累積、睡著後消散，所以剛入睡時壓力最高，最容易進入深睡 N3；<strong>生理時鐘（Process C）</strong>則讓 REM 傾向在清晨前增加。結果就是：第一、二個週期的 N3 最長，之後逐漸被 N2 與越來越長的 REM 取代。下面的圖把這一夜每個週期的 N3 與 REM 分鐘數並排畫出來。</p>
+<canvas id="cvCycles" class="light" width="900" height="320" aria-label="每週期 N3 與 REM 分鐘數"></canvas>
+<div class="stats">
+<div class="stat"><div class="k">前半夜 N3</div><div class="v" id="stN3Early">–</div><div class="u">總睡眠前一半</div></div>
+<div class="stat"><div class="k">後半夜 N3</div><div class="v" id="stN3Late">–</div><div class="u">通常明顯變少</div></div>
+<div class="stat"><div class="k">前半夜 REM</div><div class="v" id="stRemEarly">–</div><div class="u">總睡眠前一半</div></div>
+<div class="stat"><div class="k">後半夜 REM</div><div class="v" id="stRemLate">–</div><div class="u">清晨前最長</div></div>
+</div>
+</section>
+
+<section class="card">
+<h2>3. 各睡眠階段的特徵</h2>
+<table>
+<tr><th>階段</th><th>腦波 EEG（示意描述）</th><th>眼動</th><th>肌張力</th><th>特徵</th></tr>
+<tr><td><span class="sw" style="background:#f2c14e"></span>清醒 W</td><td>α 波（閉眼放鬆）與低振幅混合頻率</td><td>眨眼、快速掃視</td><td>高</td><td>對外界有反應。</td></tr>
+<tr><td><span class="sw" style="background:#7fb3d5"></span>N1</td><td>θ 波為主，α 消失；頂點銳波</td><td>緩慢滾動</td><td>略降</td><td>入睡過渡期，易被吵醒；常覺得「沒睡著」。</td></tr>
+<tr><td><span class="sw" style="background:#4a7fc1"></span>N2</td><td>睡眠紡錘波（spindle）、K 複合波</td><td>幾乎不動</td><td>低</td><td>占成人睡眠約一半；與記憶鞏固有關。</td></tr>
+<tr><td><span class="sw" style="background:#2c3e80"></span>N3（深睡）</td><td>高振幅 δ 慢波（≥20% epoch）</td><td>不動</td><td>低</td><td>最難叫醒；生長激素分泌、身體修復；兒童最多、隨年齡減少。</td></tr>
+<tr><td><span class="sw" style="background:#c0397a"></span>REM</td><td>低振幅混合頻率、鋸齒波，近似清醒</td><td>快速眼動</td><td>幾乎消失（atonia）</td><td>多數生動夢境在此；腦活躍但身體「癱瘓」防止演出夢境。</td></tr>
+</table>
+<h3>年齡與階段占比（典型範圍，示意）</h3>
+<table>
+<tr><th>族群</th><th>N1</th><th>N2</th><th>N3</th><th>REM</th><th>備註</th></tr>
+<tr><td>兒童（6–12 歲）</td><td>~5%</td><td>~45%</td><td>~25–30%</td><td>~20–25%</td><td>深睡多、週期略短、總睡眠需求較長。</td></tr>
+<tr><td>成人</td><td>~5%</td><td>~50%</td><td>~15–20%</td><td>~20–25%</td><td>本頁預設的基準。</td></tr>
+<tr><td>高齡者</td><td>~10%</td><td>~55%</td><td>~5–10%</td><td>~15–20%</td><td>N3 大幅減少、夜間覺醒與 WASO 增加、效率下降。</td></tr>
+</table>
+<p class="small">百分比為占總睡眠時間的概略典型值，個體差異很大，僅供教學對照；本頁模擬的參數即依此校準，但產生的是示意夜晚，不是任何族群的統計資料。</p>
+</section>
+
+<footer>
+<p><strong>免責聲明：</strong>本站僅供教育用途，非醫療建議，不能用於診斷或治療。所有圖表與數字皆為電腦模擬示意（simulated），不是睡眠檢查結果，也不能評估個人睡眠健康。如有睡眠困擾請諮詢合格醫療專業人員。</p>
+<p>單一 HTML 檔案、無外部依賴、可離線使用。模型：30 秒 epoch、種子化隨機數（mulberry32）、週期式 Markov 風格產生器。</p>
+</footer>
+</div>
+<script>
+"use strict";
+/* ---------- seeded RNG (mulberry32) ---------- */
+function mulberry32(seed){
+  var a=(seed>>>0)||1;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+/* ---------- presets & modifiers (illustrative) ---------- */
+var STAGES=["W","N1","N2","N3","REM"];
+var STAGE_COLOR={W:"#f2c14e",N1:"#7fb3d5",N2:"#4a7fc1",N3:"#2c3e80",REM:"#c0397a"};
+var PRESETS={
+  child:  {label:"兒童",sol:12,cycleLen:80,n3First:38,n3Decay:0.80,remFirst:10,remGrowth:3,remMax:26,
+           n1PerCycle:3,wakeProb:0.25,wakeMin:1,wakeMax:3},
+  adult:  {label:"成人",sol:15,cycleLen:90,n3First:30,n3Decay:0.72,remFirst:9,remGrowth:6,remMax:34,
+           n1PerCycle:4,wakeProb:0.45,wakeMin:1,wakeMax:5},
+  elderly:{label:"高齡者",sol:25,cycleLen:90,n3First:17,n3Decay:0.62,remFirst:9,remGrowth:5,remMax:28,
+           n1PerCycle:5,wakeProb:0.85,wakeMin:2,wakeMax:10}
+};
+var MODIFIERS={
+  alcohol:  {label:"睡前飲酒",solMul:0.7,n3Mul:1.1,remMul:0.65,wakeMul:1.9},
+  caffeine: {label:"下午咖啡因",solMul:1.9,n3Mul:0.72,remMul:0.95,wakeMul:1.6},
+  deprived: {label:"睡眠剝奪後",solMul:0.45,n3Mul:1.45,remMul:0.9,wakeMul:0.55}
+};
+var EPOCH_MIN=0.5; /* 30-second epochs, like real PSG scoring */
+
+/* ---------- night generator ----------
+   Cycle-structured stochastic model: SOL, then cycles of
+   N1 -> N2 -> N3 -> N2 -> REM with N3 decaying and REM growing
+   across cycles; random awakenings; epoch-level noise in N2. */
+function generateNight(opts){
+  opts=opts||{};
+  var age=PRESETS[opts.age]?opts.age:"adult";
+  var base=PRESETS[age];
+  var mods=opts.modifiers||[];
+  var tibMin=Math.round((opts.tibHours!=null?opts.tibHours:8)*60);
+  var rng=mulberry32(opts.seed!=null?opts.seed:42);
+  var p={sol:base.sol,cycleLen:base.cycleLen,n3First:base.n3First,n3Decay:base.n3Decay,
+         remFirst:base.remFirst,remGrowth:base.remGrowth,remMax:base.remMax,
+         n1PerCycle:base.n1PerCycle,wakeProb:base.wakeProb,wakeMin:base.wakeMin,wakeMax:base.wakeMax};
+  mods.forEach(function(m){
+    var mod=MODIFIERS[m];if(!mod)return;
+    p.sol*=mod.solMul;p.n3First*=mod.n3Mul;p.remFirst*=mod.remMul;
+    p.remMax*=mod.remMul;p.wakeProb=Math.min(1,p.wakeProb*mod.wakeMul);
+  });
+  function jitter(x,frac){return x*(1-frac+2*frac*rng());}
+  var segments=[]; /* {stage, minutes, cycle} */
+  function push(stage,minutes,cycle){
+    minutes=Math.max(0,Math.round(minutes*2)/2);
+    if(minutes>0)segments.push({stage:stage,minutes:minutes,cycle:cycle});
+  }
+  var sol=Math.max(2,jitter(p.sol,0.4));
+  push("W",sol,-1);
+  var elapsed=sol,cycle=0,cycleInfo=[];
+  while(elapsed<tibMin-10&&cycle<10){
+    var cycLen=jitter(p.cycleLen,0.12);
+    var n3=Math.max(0,jitter(p.n3First*Math.pow(p.n3Decay,cycle),0.25));
+    var rem=Math.min(p.remMax,jitter(p.remFirst+p.remGrowth*cycle,0.25));
+    var n1=jitter(p.n1PerCycle*(cycle===0?1.6:1),0.4);
+    var wake=0;
+    if(rng()<p.wakeProb)wake=p.wakeMin+rng()*(p.wakeMax-p.wakeMin);
+    var n2=Math.max(6,cycLen-n3-rem-n1-wake);
+    var startElapsed=elapsed;
+    push("N1",n1,cycle);
+    push("N2",n2*0.55,cycle);
+    push("N3",n3,cycle);
+    push("N2",n2*0.45,cycle);
+    if(wake>0&&rng()<0.5)push("W",wake,cycle);
+    push("REM",rem,cycle);
+    if(wake>0&&segments[segments.length-1].stage!=="W")push("W",wake,cycle);
+    elapsed=segments.reduce(function(s,x){return s+x.minutes;},0);
+    cycleInfo.push({cycle:cycle,startMin:startElapsed,endMin:elapsed,n3Min:n3,remMin:rem});
+    cycle++;
+  }
+  /* expand to epochs, trim/pad to TIB, final awakening */
+  var epochs=[];
+  segments.forEach(function(sg){
+    var n=Math.round(sg.minutes/EPOCH_MIN);
+    for(var i=0;i<n;i++)epochs.push(sg.stage);
+  });
+  var totalEpochs=Math.round(tibMin/EPOCH_MIN);
+  epochs=epochs.slice(0,totalEpochs);
+  while(epochs.length<totalEpochs)epochs.push("W");
+  for(var k=0;k<4&&k<epochs.length;k++)epochs[epochs.length-1-k]="W"; /* final awakening ~2 min */
+  /* epoch-level noise: brief N1/W intrusions inside N2 (fragmentation) */
+  var frag=0.010*(age==="elderly"?1.8:1)*(mods.length?1.4:1);
+  for(var i2=2;i2<epochs.length-2;i2++){
+    if(epochs[i2]==="N2"&&epochs[i2-1]==="N2"&&epochs[i2+1]==="N2"&&rng()<frag){
+      epochs[i2]=rng()<0.3?"W":"N1";
+    }
+  }
+  var stats=computeStats(epochs,tibMin);
+  /* per-cycle N3/REM from epochs (cycle boundaries from generator) */
+  cycleInfo.forEach(function(ci){
+    var a=Math.floor(ci.startMin/EPOCH_MIN),b=Math.min(epochs.length,Math.ceil(ci.endMin/EPOCH_MIN));
+    ci.n3Min=0;ci.remMin=0;
+    for(var j=a;j<b;j++){
+      if(epochs[j]==="N3")ci.n3Min+=EPOCH_MIN;
+      if(epochs[j]==="REM")ci.remMin+=EPOCH_MIN;
+    }
+  });
+  stats.cycles=cycleInfo.filter(function(ci){return ci.startMin<tibMin-5;}).length;
+  return {epochs:epochs,stats:stats,cycleInfo:cycleInfo,age:age,modifiers:mods.slice(),
+          tibMin:tibMin,seed:opts.seed!=null?opts.seed:42,epochMin:EPOCH_MIN};
+}
+function computeStats(epochs,tibMin){
+  var counts={W:0,N1:0,N2:0,N3:0,REM:0};
+  epochs.forEach(function(s){counts[s]++;});
+  var minutes={};STAGES.forEach(function(s){minutes[s]=counts[s]*EPOCH_MIN;});
+  var firstSleep=epochs.findIndex(function(s){return s!=="W";});
+  var lastSleep=epochs.length-1;
+  while(lastSleep>0&&epochs[lastSleep]==="W")lastSleep--;
+  var solMin=firstSleep<0?tibMin:firstSleep*EPOCH_MIN;
+  var tstMin=minutes.N1+minutes.N2+minutes.N3+minutes.REM;
+  var wasoMin=0,awakenings=0,inWake=false;
+  for(var i=firstSleep;i<=lastSleep;i++){
+    if(epochs[i]==="W"){wasoMin+=EPOCH_MIN;if(!inWake){awakenings++;inWake=true;}}
+    else inWake=false;
+  }
+  var firstRem=epochs.findIndex(function(s){return s==="REM";});
+  var remLatencyMin=(firstRem<0||firstSleep<0)?null:(firstRem-firstSleep)*EPOCH_MIN;
+  var pct={};["N1","N2","N3","REM"].forEach(function(s){
+    pct[s]=tstMin>0?100*minutes[s]/tstMin:0;
+  });
+  /* first vs second half of TST */
+  var half={n3Early:0,n3Late:0,remEarly:0,remLate:0},seen=0;
+  epochs.forEach(function(s){
+    if(s==="W")return;
+    var early=seen<tstMin/2;seen+=EPOCH_MIN;
+    if(s==="N3")half[early?"n3Early":"n3Late"]+=EPOCH_MIN;
+    if(s==="REM")half[early?"remEarly":"remLate"]+=EPOCH_MIN;
+  });
+  return {counts:counts,minutes:minutes,pct:pct,tibMin:tibMin,tstMin:tstMin,
+    solMin:solMin,wasoMin:wasoMin,awakenings:awakenings,
+    efficiency:tibMin>0?100*tstMin/tibMin:0,remLatencyMin:remLatencyMin,
+    n3Early:half.n3Early,n3Late:half.n3Late,remEarly:half.remEarly,remLate:half.remLate};
+}
+
+/* ---------- formatting ---------- */
+function fmtDur(min){
+  if(min==null||!isFinite(min))return "—";
+  min=Math.round(min);
+  if(min<60)return min+" 分鐘";
+  return Math.floor(min/60)+" 小時 "+(min%60?String(min%60).padStart(2,"0")+" 分":"");
+}
+function fmtClock(hours){
+  var h=((Math.floor(hours)%24)+24)%24,m=Math.round((hours-Math.floor(hours))*60);
+  if(m===60){h=(h+1)%24;m=0;}
+  return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
+}
+
+/* ---------- charts ---------- */
+function setupCanvas(cv,ratio){
+  var ctx=cv.getContext&&cv.getContext("2d");
+  if(!ctx)return null;
+  var w=cv.clientWidth||900,h=Math.round(w*ratio);
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+"px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx:ctx,w:w,h:h};
+}
+var LEVEL={W:0,REM:1,N1:2,N2:3,N3:4};
+function drawHypnogram(cv,night,bedHour){
+  var s=setupCanvas(cv,0.42);if(!s)return;
+  var ctx=s.ctx,W=s.w,H=s.h,padL=44,padR=12,padT=14,padB=34;
+  var epochs=night.epochs,tib=night.tibMin;
+  function X(min){return padL+(W-padL-padR)*min/tib;}
+  function Y(stage){return padT+(H-padT-padB)*LEVEL[stage]/4;}
+  ctx.clearRect(0,0,W,H);
+  ctx.font="11px sans-serif";ctx.textBaseline="middle";
+  STAGES.forEach(function(st){
+    ctx.strokeStyle="rgba(255,255,255,.14)";ctx.beginPath();
+    ctx.moveTo(padL,Y(st));ctx.lineTo(W-padR,Y(st));ctx.stroke();
+    ctx.fillStyle="#c9d4ea";ctx.textAlign="right";ctx.fillText(st,padL-7,Y(st));
+  });
+  ctx.textAlign="center";
+  for(var hr=0;hr*60<=tib;hr++){
+    ctx.strokeStyle="rgba(255,255,255,.07)";ctx.beginPath();
+    ctx.moveTo(X(hr*60),padT);ctx.lineTo(X(hr*60),H-padB);ctx.stroke();
+    ctx.fillStyle="#c9d4ea";ctx.fillText(fmtClock(bedHour+hr),X(hr*60),H-padB+13);
+  }
+  ctx.fillText("時刻（示意）",(padL+W-padR)/2,H-8);
+  /* REM bands */
+  ctx.fillStyle="rgba(192,57,122,.20)";
+  var i=0;
+  while(i<epochs.length){
+    if(epochs[i]==="REM"){
+      var j=i;while(j<epochs.length&&epochs[j]==="REM")j++;
+      ctx.fillRect(X(i*EPOCH_MIN),padT,X(j*EPOCH_MIN)-X(i*EPOCH_MIN),H-padT-padB);
+      i=j;
+    }else i++;
+  }
+  /* step line, colored per stage run */
+  var runStart=0;
+  for(var k=1;k<=epochs.length;k++){
+    if(k===epochs.length||epochs[k]!==epochs[runStart]){
+      var st=epochs[runStart];
+      ctx.strokeStyle=STAGE_COLOR[st];ctx.lineWidth=2.4;ctx.beginPath();
+      ctx.moveTo(X(runStart*EPOCH_MIN),Y(st));
+      ctx.lineTo(X(k*EPOCH_MIN),Y(st));
+      if(k<epochs.length)ctx.lineTo(X(k*EPOCH_MIN),Y(epochs[k]));
+      ctx.stroke();
+      runStart=k;
+    }
+  }
+  ctx.lineWidth=1;
+}
+function drawCycles(cv,night){
+  var s=setupCanvas(cv,0.36);if(!s)return;
+  var ctx=s.ctx,W=s.w,H=s.h,padL=40,padR=14,padT=24,padB=36;
+  var infos=night.cycleInfo.filter(function(ci){return ci.startMin<night.tibMin-5;});
+  var maxV=Math.max(10,Math.max.apply(null,infos.map(function(ci){return Math.max(ci.n3Min,ci.remMin);})));
+  ctx.clearRect(0,0,W,H);ctx.font="11px sans-serif";ctx.textBaseline="middle";
+  var slot=(W-padL-padR)/Math.max(1,infos.length),bw=Math.min(34,slot*0.3);
+  function Y(v){return padT+(H-padT-padB)*(1-v/(maxV*1.15));}
+  ctx.strokeStyle="#d7dfea";ctx.beginPath();
+  ctx.moveTo(padL,H-padB);ctx.lineTo(W-padR,H-padB);ctx.stroke();
+  infos.forEach(function(ci,idx){
+    var cx=padL+slot*(idx+0.5);
+    ctx.fillStyle=STAGE_COLOR.N3;
+    ctx.fillRect(cx-bw-2,Y(ci.n3Min),bw,H-padB-Y(ci.n3Min));
+    ctx.fillStyle=STAGE_COLOR.REM;
+    ctx.fillRect(cx+2,Y(ci.remMin),bw,H-padB-Y(ci.remMin));
+    ctx.fillStyle="#1d2735";ctx.textAlign="center";
+    ctx.fillText(Math.round(ci.n3Min),cx-bw/2-2,Y(ci.n3Min)-9);
+    ctx.fillText(Math.round(ci.remMin),cx+bw/2+2,Y(ci.remMin)-9);
+    ctx.fillStyle="#5d6d80";ctx.fillText("週期 "+(idx+1),cx,H-padB+13);
+  });
+  ctx.textAlign="left";
+  ctx.fillStyle=STAGE_COLOR.N3;ctx.fillRect(padL,6,12,10);
+  ctx.fillStyle="#1d2735";ctx.fillText("N3 深睡（分鐘）",padL+17,11);
+  ctx.fillStyle=STAGE_COLOR.REM;ctx.fillRect(padL+150,6,12,10);
+  ctx.fillStyle="#1d2735";ctx.fillText("REM（分鐘）",padL+167,11);
+}
+
+/* ---------- state + UI ---------- */
+var state={age:"adult",modifiers:{alcohol:false,caffeine:false,deprived:false},seed:42,night:null};
+function $(id){return document.getElementById(id);}
+function activeModifiers(){
+  return Object.keys(state.modifiers).filter(function(m){return state.modifiers[m];});
+}
+function render(){
+  var tib=+$("sTib").value,bed=+$("sBed").value;
+  $("oTib").textContent=tib.toFixed(1)+" 小時";
+  $("oBed").textContent=fmtClock(bed);
+  var seed=parseInt($("seedInput").value,10);
+  if(!isFinite(seed))seed=42;
+  state.seed=seed;
+  var night=generateNight({age:state.age,tibHours:tib,seed:seed,modifiers:activeModifiers()});
+  state.night=night;
+  var st=night.stats;
+  drawHypnogram($("cvHypno"),night,bed);
+  drawCycles($("cvCycles"),night);
+  $("stEff").textContent=st.efficiency.toFixed(1)+"%";
+  $("stTst").textContent=fmtDur(st.tstMin);
+  $("stTib").textContent="躺床 "+fmtDur(st.tibMin);
+  $("stSol").textContent=fmtDur(st.solMin);
+  $("stWaso").textContent=fmtDur(st.wasoMin);
+  $("stAwaken").textContent="覺醒 "+st.awakenings+" 次（≥30 秒）";
+  $("stRemLat").textContent=st.remLatencyMin==null?"無 REM":fmtDur(st.remLatencyMin);
+  $("stCycles").textContent=st.cycles+" 輪";
+  $("stageBars").innerHTML=["N1","N2","N3","REM"].map(function(sg){
+    return '<div class="bar-row"><span><span class="sw" style="background:'+STAGE_COLOR[sg]+'"></span>'+sg+'</span>'+
+      '<div class="bar-track"><div class="bar-fill" style="width:'+st.pct[sg].toFixed(1)+'%;background:'+STAGE_COLOR[sg]+'"></div></div>'+
+      '<span>'+st.pct[sg].toFixed(1)+'%・'+fmtDur(st.minutes[sg])+'</span></div>';
+  }).join("");
+  $("stN3Early").textContent=fmtDur(st.n3Early);
+  $("stN3Late").textContent=fmtDur(st.n3Late);
+  $("stRemEarly").textContent=fmtDur(st.remEarly);
+  $("stRemLate").textContent=fmtDur(st.remLate);
+}
+function setAge(age){
+  if(!PRESETS[age])return;
+  state.age=age;
+  document.querySelectorAll("#ageRow button").forEach(function(b){
+    b.setAttribute("aria-pressed",b.dataset.age===age?"true":"false");
+  });
+  render();
+}
+function toggleModifier(mod){
+  if(!(mod in state.modifiers))return;
+  state.modifiers[mod]=!state.modifiers[mod];
+  document.querySelectorAll("#modRow button[data-mod]").forEach(function(b){
+    b.setAttribute("aria-pressed",state.modifiers[b.dataset.mod]?"true":"false");
+  });
+  render();
+}
+document.querySelectorAll("#ageRow button").forEach(function(b){
+  b.addEventListener("click",function(){setAge(b.dataset.age);});
+});
+document.querySelectorAll("#modRow button[data-mod]").forEach(function(b){
+  b.addEventListener("click",function(){toggleModifier(b.dataset.mod);});
+});
+$("btnRegen").addEventListener("click",function(){
+  $("seedInput").value=String(Math.floor(Math.random()*100000));
+  render();
+});
+$("seedInput").addEventListener("change",render);
+["sTib","sBed"].forEach(function(id){$(id).addEventListener("input",render);});
+window.addEventListener("resize",render);
+render();
+
+window.__app={
+  generateNight:generateNight,computeStats:computeStats,mulberry32:mulberry32,
+  PRESETS:PRESETS,MODIFIERS:MODIFIERS,STAGES:STAGES,EPOCH_MIN:EPOCH_MIN,
+  setAge:setAge,toggleModifier:toggleModifier,state:state,
+  fmtDur:fmtDur,fmtClock:fmtClock
+};
+</script>
+</body>
+</html>
